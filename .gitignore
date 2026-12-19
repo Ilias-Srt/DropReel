@@ -1,0 +1,13 @@
+# Automatisch geladene Tools, Downloads & Build-Ordner nicht ins Repo pushen
+yt-dlp.exe
+yt-dlp
+yt-dlp_macos
+ffmpeg.exe
+ffprobe.exe
+ffmpeg
+DropReel.exe
+downloads/
+__pycache__/
+dist/
+build/
+*.spec

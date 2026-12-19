@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DropReel — Local Media Downloader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1e222b;
+      --surface-3: #262b36;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f5f8;
+      --text-muted: #9aa3b2;
+      --text-dim: #687182;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(16, 185, 129, 0.09), transparent 60%),
+        radial-gradient(800px 450px at 90% 0%, rgba(59, 130, 246, 0.07), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 64px;
+      line-height: 1.5;
+    }
+
+    .app { max-width: 780px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 11px;
+      background: linear-gradient(135deg, #10b981, #047857);
+      display: grid; place-items: center;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.28);
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 0.78rem; color: var(--text-muted); }
+
+    .status-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-family: "JetBrains Mono", monospace; font-size: 0.72rem;
+      padding: 6px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .pill-btn {
+      cursor: pointer; color: var(--text); transition: 0.15s;
+      font-family: "Plus Jakarta Sans", sans-serif; font-weight: 600;
+    }
+    .pill-btn:hover { background: var(--surface-3); border-color: var(--border-strong); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); }
+    .pill.ok { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); background: var(--accent-soft); }
+    .pill.ok .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .pill.warn { color: #fcd34d; border-color: rgba(245, 158, 11, 0.3); background: var(--amber-soft); }
+    .pill.warn .dot { background: var(--amber); }
+    .pill.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.3); background: var(--danger-soft); }
+    .pill.err .dot { background: var(--danger); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 22px;
+      box-shadow: var(--shadow); margin-bottom: 18px;
+    }
+
+    .offline-banner {
+      display: none; background: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.35); border-radius: var(--radius-sm);
+      padding: 14px 16px; margin-bottom: 18px; font-size: 0.86rem; color: #fecaca;
+    }
+    .offline-banner.show { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .offline-banner code { font-family: "JetBrains Mono", monospace; background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 5px; color: #fff; }
+
+    .label {
+      display: block; font-size: 0.76rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 9px;
+    }
+
+    .url-row { display: flex; gap: 10px; }
+    .input-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+    .url-input {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm); color: var(--text);
+      font-family: "JetBrains Mono", monospace; font-size: 0.86rem;
+      padding: 13px 78px 13px 14px; outline: none; transition: 0.15s;
+    }
+    .url-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .url-input::placeholder { color: var(--text-dim); }
+    .paste-btn {
+      position: absolute; right: 8px; background: var(--surface-3);
+      border: 1px solid var(--border); color: var(--text-muted);
+      font-size: 0.75rem; font-weight: 600; padding: 6px 10px; border-radius: 7px; cursor: pointer;
+    }
+    .paste-btn:hover { color: var(--text); border-color: var(--border-strong); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-family: inherit; font-size: 0.88rem; font-weight: 600;
+      border-radius: var(--radius-sm); padding: 12px 18px; border: 1px solid transparent;
+      cursor: pointer; transition: 0.15s; white-space: nowrap; text-decoration: none;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #052e1e; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); color: #ecfdf5; }
+    .btn-secondary { background: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
+    .btn-secondary:hover:not(:disabled) { background: var(--surface-3); }
+    .btn-sm { padding: 7px 12px; font-size: 0.78rem; border-radius: 8px; }
+
+    .preview {
+      display: none; margin-top: 18px; padding: 14px; border-radius: var(--radius-sm);
+      background: var(--surface-2); border: 1px solid var(--border); gap: 15px; align-items: center;
+    }
+    .preview.show { display: flex; }
+    .thumb-wrap {
+      width: 148px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden;
+      background: #0b0d11; flex-shrink: 0; position: relative;
+    }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .duration-tag {
+      position: absolute; bottom: 6px; right: 6px; font-family: "JetBrains Mono", monospace;
+      font-size: 0.68rem; background: rgba(0,0,0,0.82); color: #fff; padding: 2px 6px; border-radius: 5px;
+    }
+    .meta { min-width: 0; flex: 1; }
+    .meta h2 { font-size: 0.96rem; font-weight: 600; line-height: 1.35; margin-bottom: 5px; }
+    .meta-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.78rem; color: var(--text-muted); }
+    .tag { font-family: "JetBrains Mono", monospace; font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--text-muted); }
+
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 20px; }
+    .segmented {
+      display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2);
+      padding: 4px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+    }
+    .seg-btn {
+      background: transparent; border: none; color: var(--text-muted);
+      font-family: inherit; font-size: 0.84rem; font-weight: 600;
+      padding: 9px 12px; border-radius: 7px; cursor: pointer;
+    }
+    .seg-btn.active { background: var(--surface-3); color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+    .select {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); font-family: inherit; font-size: 0.85rem; font-weight: 500;
+      padding: 11px 12px; border-radius: var(--radius-sm); outline: none; cursor: pointer;
+    }
+    .select:focus { border-color: var(--accent); }
+
+    .ffmpeg-note {
+      display: none; margin-top: 12px; font-size: 0.78rem; color: #fcd34d;
+      background: var(--amber-soft); border: 1px solid rgba(245, 158, 11, 0.25);
+      padding: 9px 12px; border-radius: 8px;
+    }
+    .ffmpeg-note.show { display: block; }
+    .ffmpeg-note code { font-family: "JetBrains Mono", monospace; color: #fff; }
+
+    .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+
+    .progress-box {
+      display: none; margin-top: 18px; padding: 15px; border-radius: var(--radius-sm);
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .progress-box.show { display: block; }
+    .progress-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; margin-bottom: 9px; gap: 10px; }
+    .progress-stats { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; color: var(--text-muted); }
+    .bar-track { height: 8px; background: var(--surface-3); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #10b981, #34d399); border-radius: 999px; transition: width 0.25s ease; }
+
+    .error-msg {
+      display: none; margin-top: 14px; padding: 11px 14px; border-radius: 9px;
+      background: var(--danger-soft); border: 1px solid rgba(239, 68, 68, 0.3); color: #fecaca; font-size: 0.84rem;
+    }
+    .error-msg.show { display: block; }
+
+    .history-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
+    .history-header h3 { font-size: 0.88rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .history-list { display: flex; flex-direction: column; gap: 10px; }
+    .empty-history { font-size: 0.84rem; color: var(--text-dim); text-align: center; padding: 20px 10px; }
+    .history-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    }
+    .history-info { min-width: 0; }
+    .history-name { font-size: 0.86rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-meta { font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* QR Modal */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 100;
+      background: rgba(7, 9, 13, 0.78); backdrop-filter: blur(6px);
+      align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 390px; background: var(--surface);
+      border: 1px solid var(--border-strong); border-radius: 18px;
+      padding: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); text-align: center;
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .modal-head h3 { font-size: 1rem; font-weight: 700; }
+    .close-btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted);
+      width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 1rem;
+    }
+    .close-btn:hover { color: var(--text); }
+    .qr-box {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #ffffff; padding: 14px; border-radius: 14px; margin: 10px 0 14px;
+      min-width: 210px; min-height: 210px;
+    }
+    .qr-box svg { display: block; width: 186px; height: 186px; }
+    .lan-url-row {
+      display: flex; align-items: center; gap: 8px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 12px;
+    }
+    .lan-url-text {
+      flex: 1; font-family: "JetBrains Mono", monospace; font-size: 0.8rem;
+      color: #6ee7b7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+    }
+    .modal-hint { font-size: 0.78rem; color: var(--text-muted); line-height: 1.45; }
+
+    @media (max-width: 620px) {
+      .url-row, .controls, .preview { flex-direction: column; grid-template-columns: 1fr; }
+      .thumb-wrap { width: 100%; }
+      .actions .btn { width: 100%; }
+      .history-item { flex-direction: column; align-items: stretch; }
+      .history-item .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#052e1e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </div>
+        <div>
+          <h1>DropReel</h1>
+          <p>Local &amp; Wi-Fi Media Downloader</p>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <span id="backendPill" class="pill"><span class="dot"></span>Connecting…</span>
+        <span id="ffmpegPill" class="pill"><span class="dot"></span>FFmpeg: —</span>
+        <button id="qrOpenBtn" class="pill pill-btn" type="button" title="Open on Phone via Wi-Fi QR Code">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18h3"/>
+          </svg>
+          Phone / QR
+        </button>
+      </div>
+    </header>
+
+    <div id="offlineBanner" class="offline-banner">
+      <span>Local backend not running. Start <code>DropReel.exe</code> or <code>python server.py</code>.</span>
+      <button class="btn btn-secondary btn-sm" id="retryBtn" type="button">Retry</button>
+    </div>
+
+    <main class="card">
+      <label class="label" for="urlInput">Media Link (YouTube, TikTok, Instagram, X, Vimeo, SoundCloud…)</label>
+      <div class="url-row">
+        <div class="input-wrap">
+          <input id="urlInput" class="url-input" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" />
+          <button id="pasteBtn" class="paste-btn" type="button">Paste</button>
+        </div>
+        <button id="fetchBtn" class="btn btn-secondary" type="button">Preview</button>
+      </div>
+
+      <div id="previewBox" class="preview">
+        <div class="thumb-wrap">
+          <img id="thumbImg" alt="Video thumbnail" />
+          <span id="durationTag" class="duration-tag"></span>
+        </div>
+        <div class="meta">
+          <h2 id="mediaTitle"></h2>
+          <div class="meta-sub">
+            <span id="mediaUploader"></span>
+            <span id="mediaPlatform" class="tag"></span>
+            <span id="mediaMaxRes" class="tag"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div>
+          <span class="label">Format</span>
+          <div class="segmented" role="tablist">
+            <button class="seg-btn active" data-fmt="mp4" type="button">Video (MP4)</button>
+            <button class="seg-btn" data-fmt="mp3" type="button">Audio (MP3)</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="label" for="qualitySelect">Quality</label>
+          <select id="qualitySelect" class="select"></select>
+        </div>
+      </div>
+
+      <div id="ffmpegNote" class="ffmpeg-note">
+        FFmpeg is not installed yet — downloads still work automatically (native MP4 / M4A). For true MP3 conversion &amp; 1080p/4K merging, restart <code>server.py</code> (Windows auto-downloads it) or install <code>ffmpeg</code>.
+      </div>
+
+      <div class="actions">
+        <button id="downloadBtn" class="btn btn-primary" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Download Media
+        </button>
+
+        <button id="openFolderBtn" class="btn btn-secondary" type="button">Open Downloads Folder</button>
+      </div>
+
+      <div id="progressBox" class="progress-box">
+        <div class="progress-top">
+          <strong id="progressLabel">Starting download…</strong>
+          <span id="progressStats" class="progress-stats">0%</span>
+        </div>
+        <div class="bar-track">
+          <div id="barFill" class="bar-fill"></div>
+        </div>
+      </div>
+
+      <div id="errorMsg" class="error-msg"></div>
+    </main>
+
+    <section class="card">
+      <div class="history-header">
+        <h3>Session Downloads</h3>
+        <span id="folderHint" class="tag">./downloads</span>
+      </div>
+      <div id="historyList" class="history-list">
+        <div class="empty-history">Downloaded files appear here. On a phone, tap <strong>Save to Device</strong> after downloading.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Phone / QR Modal -->
+  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="qrTitle">Open DropReel on Phone</h3>
+        <button id="qrCloseBtn" class="close-btn" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="qrBox" class="qr-box"></div>
+      <div class="lan-url-row">
+        <span id="lanUrlText" class="lan-url-text">http://127.0.0.1:8765</span>
+        <button id="copyLanBtn" class="btn btn-secondary btn-sm" type="button">Copy</button>
+      </div>
+      <p class="modal-hint">
+        Scan with your iPhone or Android camera while connected to the <strong>same Wi-Fi</strong>. After downloading, tap <strong>Save to Device</strong> to store the MP4/MP3 directly on your phone.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:8765" : "";
+    const IS_REMOTE_CLIENT = !["127.0.0.1", "localhost", ""].includes(window.location.hostname);
+
+    const state = {
+      connected: false,
+      ffmpeg: false,
+      isTermux: false,
+      lanUrl: "http://127.0.0.1:8765",
+      format: "mp4",
+      busy: false,
+      history: []
+    };
+
+    const el = {
+      backendPill: document.getElementById("backendPill"),
+      ffmpegPill: document.getElementById("ffmpegPill"),
+      qrOpenBtn: document.getElementById("qrOpenBtn"),
+      qrModal: document.getElementById("qrModal"),
+      qrCloseBtn: document.getElementById("qrCloseBtn"),
+      qrBox: document.getElementById("qrBox"),
+      lanUrlText: document.getElementById("lanUrlText"),
+      copyLanBtn: document.getElementById("copyLanBtn"),
+      offlineBanner: document.getElementById("offlineBanner"),
+      retryBtn: document.getElementById("retryBtn"),
+      urlInput: document.getElementById("urlInput"),
+      pasteBtn: document.getElementById("pasteBtn"),
+      fetchBtn: document.getElementById("fetchBtn"),
+      previewBox: document.getElementById("previewBox"),
+      thumbImg: document.getElementById("thumbImg"),
+      durationTag: document.getElementById("durationTag"),
+      mediaTitle: document.getElementById("mediaTitle"),
+      mediaUploader: document.getElementById("mediaUploader"),
+      mediaPlatform: document.getElementById("mediaPlatform"),
+      mediaMaxRes: document.getElementById("mediaMaxRes"),
+      qualitySelect: document.getElementById("qualitySelect"),
+      ffmpegNote: document.getElementById("ffmpegNote"),
+      downloadBtn: document.getElementById("downloadBtn"),
+      openFolderBtn: document.getElementById("openFolderBtn"),
+      progressBox: document.getElementById("progressBox"),
+      progressLabel: document.getElementById("progressLabel"),
+      progressStats: document.getElementById("progressStats"),
+      barFill: document.getElementById("barFill"),
+      errorMsg: document.getElementById("errorMsg"),
+      historyList: document.getElementById("historyList"),
+      folderHint: document.getElementById("folderHint"),
+    };
+
+    if (IS_REMOTE_CLIENT) {
+      el.openFolderBtn.style.display = "none";
+    }
+
+    function showError(msg) {
+      el.errorMsg.textContent = msg;
+      el.errorMsg.classList.toggle("show", Boolean(msg));
+    }
+
+    function formatDuration(sec) {
+      if (!sec || isNaN(sec)) return "";
+      const s = Math.floor(sec % 60).toString().padStart(2, "0");
+      const m = Math.floor((sec / 60) % 60).toString().padStart(2, "0");
+      const h = Math.floor(sec / 3600);
+      return h > 0 ? `${h}:${m}:${s}` : `${Number(m)}:${s}`;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "";
+      const units = ["B", "KB", "MB", "GB"];
+      let i = 0, val = bytes;
+      while (val >= 1024 && i < units.length - 1) { val /= 1024; i++; }
+      return `${val.toFixed(i > 1 ? 1 : 0)} ${units[i]}`;
+    }
+
+    function renderQRCode(url) {
+      el.lanUrlText.textContent = url;
+      if (typeof window.qrcode === "function") {
+        const qr = window.qrcode(0, "M");
+        qr.addData(url);
+        qr.make();
+        el.qrBox.innerHTML = qr.createSvgTag(6, 2);
+      } else {
+        el.qrBox.innerHTML = `<div style="color:#111;font-size:0.8rem;padding:10px;">QR library offline.<br/>Type the URL below into your phone browser.</div>`;
+      }
+    }
+
+    function populateQualities() {
+      el.qualitySelect.innerHTML = "";
+      const options = state.format === "mp4"
+        ? [
+            { value: "best", label: "Best Available Quality" },
+            { value: "1080", label: "1080p Full HD" },
+            { value: "720", label: "720p HD" },
+            { value: "480", label: "480p Standard" }
+          ]
+        : state.ffmpeg
+          ? [
+              { value: "320", label: "320 kbps (Studio MP3)" },
+              { value: "192", label: "192 kbps (High MP3)" },
+              { value: "128", label: "128 kbps (Compact MP3)" }
+            ]
+          : [
+              { value: "best", label: "Best Native Audio (M4A)" }
+            ];
+
+      options.forEach(opt => {
+        const o = document.createElement("option");
+        o.value = opt.value;
+        o.textContent = opt.label;
+        el.qualitySelect.appendChild(o);
+      });
+    }
+
+    async function checkStatus() {
+      try {
+        const res = await fetch(`${API_BASE}/api/status`);
+        const data = await res.json();
+        state.connected = true;
+        state.ffmpeg = Boolean(data.ffmpeg_ready);
+        state.isTermux = Boolean(data.is_termux);
+        state.lanUrl = data.lan_url || window.location.origin;
+
+        if (state.isTermux) {
+          el.openFolderBtn.style.display = "none";
+        }
+
+        el.backendPill.className = "pill ok";
+        el.backendPill.innerHTML = `<span class="dot"></span>yt-dlp ${data.ytdlp_version}`;
+
+        if (state.ffmpeg) {
+          el.ffmpegPill.className = "pill ok";
+          el.ffmpegPill.innerHTML = `<span class="dot"></span>FFmpeg Ready`;
+          el.ffmpegNote.classList.remove("show");
+        } else {
+          el.ffmpegPill.className = "pill warn";
+          el.ffmpegPill.innerHTML = `<span class="dot"></span>FFmpeg Missing`;
+          el.ffmpegNote.classList.add("show");
+        }
+
+        el.offlineBanner.classList.remove("show");
+        if (data.download_dir) {
+          const shortDir = data.download_dir.split(/[\\/]/).slice(-2).join("/");
+          el.folderHint.textContent = shortDir;
+        }
+        populateQualities();
+      } catch {
+        state.connected = false;
+        el.backendPill.className = "pill err";
+        el.backendPill.innerHTML = `<span class="dot"></span>Offline`;
+        el.offlineBanner.classList.add("show");
+      }
+    }
+
+    async function fetchPreview() {
+      const url = el.urlInput.value.trim();
+      if (!url) return showError("Please paste a video or audio link first.");
+      if (!state.connected) return showError("Backend is offline.");
+
+      showError("");
+      el.fetchBtn.disabled = true;
+      el.fetchBtn.textContent = "Loading…";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/info`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Could not load media preview.");
+
+        el.thumbImg.src = data.thumbnail || "";
+        el.thumbImg.style.display = data.thumbnail ? "block" : "none";
+        el.durationTag.textContent = formatDuration(data.duration);
+        el.durationTag.style.display = data.duration ? "block" : "none";
+        el.mediaTitle.textContent = data.title;
+        el.mediaUploader.textContent = data.uploader;
+        el.mediaPlatform.textContent = data.platform;
+        el.mediaMaxRes.textContent = data.max_height ? `Up to ${data.max_height}p` : "Audio";
+        el.previewBox.classList.add("show");
+      } catch (err) {
+        showError(err.message);
+        el.previewBox.classList.remove("show");
+      } finally {
+        el.fetchBtn.disabled = false;
+        el.fetchBtn.textContent = "Preview";
+      }
+    }
+
+    function renderHistory() {
+      if (!state.history.length) return;
+      el.historyList.innerHTML = "";
+      state.history.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+
+        const info = document.createElement("div");
+        info.className = "history-info";
+
+        const name = document.createElement("div");
+        name.className = "history-name";
+        name.textContent = item.filename;
+        name.title = item.filename;
+
+        const meta = document.createElement("div");
+        meta.className = "history-meta";
+        meta.textContent = `${item.format.toUpperCase()} • ${formatBytes(item.filesize)}`;
+
+        info.append(name, meta);
+
+        const saveBtn = document.createElement("a");
+        saveBtn.className = IS_REMOTE_CLIENT ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+        saveBtn.href = `${API_BASE}/api/file?id=${encodeURIComponent(item.id)}`;
+        saveBtn.textContent = IS_REMOTE_CLIENT ? "Save to Device" : "Save Copy";
+
+        row.append(info, saveBtn);
+        el.historyList.appendChild(row);
+      });
+    }
+
+    async function startDownload() {
+      const url = el.urlInput.value.trim();
+      if (!url) return showError("Please paste a link first.");
+      if (!state.connected) return showError("Backend is offline.");
+      if (state.busy) return;
+
+      showError("");
+      state.busy = true;
+      el.downloadBtn.disabled = true;
+      el.progressBox.classList.add("show");
+      el.progressLabel.textContent = "Preparing download…";
+      el.progressStats.textContent = "0%";
+      el.barFill.style.width = "4%";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/download`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            format: state.format,
+            quality: el.qualitySelect.value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to start download.");
+
+        const jobId = data.job_id;
+        const poll = setInterval(async () => {
+          try {
+            const r = await fetch(`${API_BASE}/api/progress?id=${encodeURIComponent(jobId)}`);
+            const job = await r.json();
+
+            if (job.status === "downloading") {
+              const pct = Math.round(job.percent || 0);
+              el.progressLabel.textContent = "Downloading…";
+              const extra = [job.speed, job.eta ? `ETA ${job.eta}` : ""].filter(Boolean).join(" • ");
+              el.progressStats.textContent = extra ? `${pct}% (${extra})` : `${pct}%`;
+              el.barFill.style.width = `${Math.max(4, pct)}%`;
+            } else if (job.status === "processing") {
+              el.progressLabel.textContent = "Converting & finalizing…";
+              el.progressStats.textContent = "99%";
+              el.barFill.style.width = "99%";
+            } else if (job.status === "done") {
+              clearInterval(poll);
+              el.progressLabel.textContent = IS_REMOTE_CLIENT
+                ? "Ready! Tap 'Save to Device' below."
+                : "Done! Saved to downloads folder.";
+              el.progressStats.textContent = "100%";
+              el.barFill.style.width = "100%";
+              state.history.unshift(job);
+              renderHistory();
+              state.busy = false;
+              el.downloadBtn.disabled = false;
+            } else if (job.status === "error") {
+              clearInterval(poll);
+              el.progressBox.classList.remove("show");
+              showError(job.error || "Download failed.");
+              state.busy = false;
+              el.downloadBtn.disabled = false;
+            }
+          } catch {
+            clearInterval(poll);
+            showError("Lost connection to local server.");
+            state.busy = false;
+            el.downloadBtn.disabled = false;
+          }
+        }, 450);
+      } catch (err) {
+        el.progressBox.classList.remove("show");
+        showError(err.message);
+        state.busy = false;
+        el.downloadBtn.disabled = false;
+      }
+    }
+
+    // Events
+    document.querySelectorAll(".seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.format = btn.dataset.fmt;
+        populateQualities();
+      });
+    });
+
+    el.pasteBtn.addEventListener("click", async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) { el.urlInput.value = text.trim(); el.urlInput.focus(); }
+      } catch { el.urlInput.focus(); }
+    });
+
+    el.urlInput.addEventListener("keydown", e => { if (e.key === "Enter") fetchPreview(); });
+    el.fetchBtn.addEventListener("click", fetchPreview);
+    el.downloadBtn.addEventListener("click", startDownload);
+    el.retryBtn.addEventListener("click", checkStatus);
+
+    el.openFolderBtn.addEventListener("click", async () => {
+      if (!state.connected) return;
+      await fetch(`${API_BASE}/api/open-folder`, { method: "POST" });
+    });
+
+    // QR Modal Events
+    el.qrOpenBtn.addEventListener("click", () => {
+      renderQRCode(state.lanUrl);
+      el.qrModal.classList.add("open");
+    });
+    el.qrCloseBtn.addEventListener("click", () => el.qrModal.classList.remove("open"));
+    el.qrModal.addEventListener("click", e => {
+      if (e.target === el.qrModal) el.qrModal.classList.remove("open");
+    });
+    el.copyLanBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(state.lanUrl);
+        el.copyLanBtn.textContent = "Copied!";
+        setTimeout(() => (el.copyLanBtn.textContent = "Copy"), 1500);
+      } catch {
+        el.copyLanBtn.textContent = "Select URL";
+      }
+    });
+
+    populateQualities();
+    checkStatus();
+  </script>
+</body>
+</html>
